@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Petugas Lapangan kWh</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 15px; background: #f4f6f9; color: #333; }
+        .card { background: #fff; padding: 15px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 15px; }
+        h2, h3 { margin-top: 0; color: #0056b3; }
+        input, button { width: 100%; padding: 12px; margin: 8px 0; border-radius: 6px; border: 1px solid #ccc; box-sizing: border-box; font-size: 16px; }
+        button { background: #0056b3; color: white; border: none; font-weight: bold; cursor: pointer; }
+        button.btn-green { background: #28a745; }
+        button.btn-red { background: #dc3545; }
+        .hidden { display: none; }
+        .info-box { background: #e9f2ff; padding: 10px; border-radius: 6px; border-left: 4px solid #0056b3; margin: 10px 0; }
+        img { max-width: 100%; border-radius: 6px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<!-- HALAMAN LOGIN -->
+<div id="loginPage" class="card">
+    <h2>Login Petugas</h2>
+    <input type="text" id="namaPetugasInput" placeholder="Masukkan Nama Petugas...">
+    <button onclick="login()">MASUK APLIKASI</button>
+</div>
+
+<!-- HALAMAN UTAMA -->
+<div id="mainPage" class="hidden">
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span>Petugas: <strong id="displayPetugas"></strong></span>
+            <button onclick="logout()" class="btn-red" style="width:auto; padding:6px 12px; font-size:12px;">Keluar</button>
+        </div>
+    </div>
+
+    <!-- PENCARIAN NOMOR KWH -->
+    <div class="card">
+        <h3>Cari Data Pelanggan</h3>
+        <input type="number" id="searchKwh" placeholder="Ketik NOMORKWH (Contoh: 14253647589)">
+        <button onclick="cariData()">CARI NOMORKWH</button>
+
+        <div id="hasilPencarian" class="hidden">
+            <div class="info-box">
+                <p><strong>No. kWh:</strong> <span id="resKwh"></span></p>
+                <p><strong>Nama:</strong> <span id="resNama"></span></p>
+                <p><strong>Alamat:</strong> <span id="resAlamat"></span></p>
+                <p><strong>Tagihan:</strong> Rp <span id="resTagihan"></span></p>
+            </div>
+
+            <!-- INPUT LAPANGAN -->
+            <h4>Input Laporan Lapangan</h4>
+            <label>1. Foto Meteran kWh:</label>
+            <input type="file" id="fotoInput" accept="image/*" capture="environment" onchange="previewFoto(event)">
+            <img id="fotoPreview" class="hidden">
+
+            <label>2. Titik Koordinat GPS:</label>
+            <input type="text" id="koordinatInput" placeholder="Klik tombol di bawah untuk ambil GPS" readonly>
+            <button type="button" onclick="ambilGPS()" style="background:#17a2b8;">AMBIL KOORDINAT LOKASI</button>
+
+            <button class="btn-green" onclick="simpanLaporan()">SIMPAN DATA & SALIN WA</button>
+        </div>
+    </div>
+
+    <!-- TAMBAH DATABASE LOKAL -->
+    <div class="card">
+        <h3>Tambah Data Pelanggan Baru</h3>
+        <input type="number" id="newKwh" placeholder="NOMORKWH">
+        <input type="text" id="newNama" placeholder="Nama Pelanggan">
+        <input type="text" id="newAlamat" placeholder="Alamat">
+        <input type="number" id="newTagihan" placeholder="Nominal Tagihan (Rp)">
+        <button onclick="tambahPelanggan()">TAMBAH KE DATABASE HP</button>
+    </div>
+</div>
+
+<script>
+    // Contoh Database Awal (Tersimpan di Memori HP)
+    let database = JSON.parse(localStorage.getItem('db_kwh')) || [
+        { kwh: "14253647589", nama: "Budi Santoso", alamat: "Jl. Merdeka No. 12", tagihan: "150.000" },
+        { kwh: "14253647590", nama: "Siti Aminah", alamat: "Blok Krajan RT 02", tagihan: "320.000" }
+    ];
+
+    function login() {
+        const nama = document.getElementById('namaPetugasInput').value.trim();
+        if (!nama) return alert("Nama petugas wajib diisi!");
+        localStorage.setItem('petugas_aktif', nama);
+        cekLogin();
+    }
+
+    function logout() {
+        localStorage.removeItem('petugas_aktif');
+        location.reload();
+    }
+
+    function cekLogin() {
+        const petugas = localStorage.getItem('petugas_aktif');
+        if (petugas) {
+            document.getElementById('loginPage').classList.add('hidden');
+            document.getElementById('mainPage').classList.remove('hidden');
+            document.getElementById('displayPetugas').innerText = petugas;
+        }
+    }
+
+    function cariData() {
+        const kwh = document.getElementById('searchKwh').value.trim();
+        const data = database.find(item => item.kwh === kwh);
+        if (!data) {
+            alert("NOMORKWH tidak ditemukan!");
+            document.getElementById('hasilPencarian').classList.add('hidden');
+            return;
+        }
+        document.getElementById('resKwh').innerText = data.kwh;
+        document.getElementById('resNama').innerText = data.nama;
+        document.getElementById('resAlamat').innerText = data.alamat;
+        document.getElementById('resTagihan').innerText = data.tagihan;
+        document.getElementById('hasilPencarian').classList.remove('hidden');
+    }
+
+    function previewFoto(event) {
+        const img = document.getElementById('fotoPreview');
+        img.src = URL.createObjectURL(event.target.files[0]);
+        img.classList.remove('hidden');
+    }
+
+    function ambilGPS() {
+        const gpsField = document.getElementById('koordinatInput');
+        gpsField.value = "Mencari lokasi...";
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                pos => { gpsField.value = `${pos.coords.latitude}, ${pos.coords.longitude}`; },
+                err => { alert("Gagal mengambil GPS. Pastikan lokasi HP aktif."); gpsField.value = ""; }
+            );
+        } else {
+            alert("Browser tidak mendukung GPS.");
+        }
+    }
+
+    function simpanLaporan() {
+        const petugas = localStorage.getItem('petugas_aktif');
+        const kwh = document.getElementById('resKwh').innerText;
+        const nama = document.getElementById('resNama').innerText;
+        const tagihan = document.getElementById('resTagihan').innerText;
+        const gps = document.getElementById('koordinatInput').value || "Belum diambil";
+
+        const teksWA = `*LAPORAN PETUGAS LAPANGAN*\nPetugas: ${petugas}\nNo. kWh: ${kwh}\nNama: ${nama}\nTagihan: Rp ${tagihan}\nKoordinat: https://google.com{gps.replace(' ', '')}`;
+        
+        navigator.clipboard.writeText(teksWA).then(() => {
+            alert("Laporan tersimpan & format WhatsApp berhasil disalin! Silakan tempel (Paste) di grup WA.");
+        });
+    }
+
+    function tambahPelanggan() {
+        const kwh = document.getElementById('newKwh').value.trim();
+        const nama = document.getElementById('newNama').value.trim();
+        const alamat = document.getElementById('newAlamat').value.trim();
+        const tagihan = document.getElementById('newTagihan').value.trim();
+        if (!kwh || !nama) return alert("NOMORKWH dan Nama wajib diisi!");
+        
+        database.push({ kwh, nama, alamat, tagihan });
+        localStorage.setItem('db_kwh', JSON.stringify(database));
+        alert("Data pelanggan berhasil ditambahkan ke HP!");
+        document.getElementById('newKwh').value = "";
+        document.getElementById('newNama').value = "";
+        document.getElementById('newAlamat').value = "";
+        document.getElementById('newTagihan').value = "";
+    }
+
+    cekLogin();
+</script>
+</body>
+</html>
